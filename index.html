@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ashu Boobie vs Chandu Chomu 3D</title>
+  <!-- Tailwind CSS for responsive arcade HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0d0818;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+    #game-canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .font-arcade {
+      font-family: 'Bangers', cursive;
+      letter-spacing: 0.06em;
+    }
+    .glow-text-gold {
+      text-shadow: 0 2px 0 #78350f, 0 0 14px rgba(251, 191, 36, 0.7);
+    }
+    .glow-text-blue {
+      text-shadow: 0 2px 0 #0c4a6e, 0 0 14px rgba(56, 189, 248, 0.7);
+    }
+    .hp-skew-left { transform: skewX(-16deg); }
+    .hp-skew-right { transform: skewX(16deg); }
+    .hp-fill-ashu {
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 60%, #fde047 100%);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+      transition: width 0.14s ease-out;
+    }
+    .hp-fill-chandu {
+      background: linear-gradient(270deg, #ef4444 0%, #0ea5e9 60%, #7dd3fc 100%);
+      box-shadow: 0 0 12px rgba(14, 165, 233, 0.55);
+      transition: width 0.14s ease-out;
+    }
+    .hp-damage-trail { transition: width 0.45s ease-out 0.12s; }
+    .sp-fill-ashu {
+      background: linear-gradient(90deg, #b45309 0%, #f59e0b 55%, #fef08a 100%);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+      transition: width 0.15s ease-out;
+    }
+    .sp-fill-chandu {
+      background: linear-gradient(270deg, #0369a1 0%, #38bdf8 55%, #e0f2fe 100%);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      transition: width 0.15s ease-out;
+    }
+    .sp-ready {
+      animation: spGlow 0.75s ease-in-out infinite alternate;
+    }
+    @keyframes spGlow {
+      from { filter: brightness(1); box-shadow: 0 0 6px rgba(253, 224, 71, 0.6); }
+      to { filter: brightness(1.4); box-shadow: 0 0 20px rgba(253, 224, 71, 1); }
+    }
+    .arcade-btn {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+    .arcade-btn:active {
+      transform: scale(0.92) translateY(2px);
+      filter: brightness(1.25);
+    }
+
+    /* Virtual Joystick Styling */
+    #joystick-base {
+      width: 118px;
+      height: 118px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, rgba(51, 65, 85, 0.72), rgba(15, 23, 42, 0.88));
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(0, 0, 0, 0.5);
+      position: relative;
+      touch-action: none;
+    }
+    #joystick-knob {
+      width: 52px;
+      height: 52px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706 70%, #78350f);
+      border: 2px solid #fef3c7;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: transform 0.04s linear;
+    }
+
+    /* Floating comic speech bubbles */
+    .speech-bubble {
+      position: fixed;
+      z-index: 25;
+      max-width: 245px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      font-weight: 800;
+      font-size: 13px;
+      line-height: 1.25;
+      color: #0f172a;
+      background: #fffbeb;
+      border: 3px solid #0f172a;
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.75);
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .speech-bubble.visible {
+      opacity: 1;
+      transform: translate(-50%, -115%);
+    }
+    .speech-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 10px 8px 0;
+      border-style: solid;
+      border-color: #0f172a transparent transparent;
+    }
+    .speech-bubble.ashu { background: #fef3c7; border-color: #b45309; }
+    .speech-bubble.ashu::after { border-color: #b45309 transparent transparent; }
+    .speech-bubble.chandu { background: #e0f2fe; border-color: #0369a1; }
+    .speech-bubble.chandu::after { border-color: #0369a1 transparent transparent; }
+
+    /* Comic hit reaction popup */
+    .hit-popup {
+      position: fixed;
+      z-index: 24;
+      pointer-events: none;
+      font-family: 'Bangers', cursive;
+      font-size: 32px;
+      letter-spacing: 0.05em;
+      text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 5px 10px rgba(0,0,0,0.65);
+      transform: translate(-50%, -50%) scale(0.6);
+      animation: popFloat 0.8s ease-out forwards;
+    }
+    @keyframes popFloat {
+      0% { opacity: 0; transform: translate(-50%, -40%) scale(0.5) rotate(-8deg); }
+      20% { opacity: 1; transform: translate(-50%, -70%) scale(1.25) rotate(4deg); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.95) rotate(-3deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="game-canvas-container"></div>
+
+  <!-- Floating Speech Bubbles -->
+  <div id="bubble-ashu" class="speech-bubble ashu"></div>
+  <div id="bubble-chandu" class="speech-bubble chandu"></div>
+  <div id="popup-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+  <!-- Top Arcade HUD -->
+  <div id="hud" class="fixed top-0 inset-x-0 z-30 p-2 sm:p-4 pointer-events-none">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex items-start justify-between gap-2 sm:gap-4">
+        <!-- Player 1: Ashu Boobie -->
+        <div class="flex-1 flex items-center gap-2 sm:gap-3 min-w-0">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full border-2 border-amber-400 bg-slate-900 overflow-hidden shadow-lg shadow-amber-500/30 shrink-0">
+            <img id="portrait-ashu" src="f4dfea0a-d7a8-4b79-8454-395753cb6ac4-1_all_1748_2.jpg" crossorigin="anonymous" alt="Ashu Boobie" class="w-full h-full object-cover object-top" />
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-arcade text-lg sm:text-2xl text-amber-300 glow-text-gold truncate">ASHU BOOBIE</span>
+              <span id="ashu-hp-num" class="text-xs sm:text-sm font-black text-white/90">100</span>
+            </div>
+            <div class="w-full h-4 sm:h-6 bg-black/75 border-2 border-white/80 rounded-sm overflow-hidden hp-skew-left relative">
+              <div id="ashu-hp-trail" class="absolute inset-y-0 left-0 bg-red-600/80 hp-damage-trail" style="width:100%"></div>
+              <div id="ashu-hp-bar" class="absolute inset-y-0 left-0 hp-fill-ashu" style="width:100%"></div>
+            </div>
+            <div class="w-3/4 h-2 bg-black/70 border border-amber-300/60 rounded-sm overflow-hidden hp-skew-left mt-1 relative">
+              <div id="ashu-sp-bar" class="h-full sp-fill-ashu" style="width:30%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <div id="ashu-wins" class="flex gap-1.5">
+                <span class="w-3 h-3 rounded-full border border-amber-300 bg-black/60 inline-block"></span>
+                <span class="w-3 h-3 rounded-full border border-amber-300 bg-black/60 inline-block"></span>
+              </div>
+              <span id="ashu-combo" class="font-arcade text-base sm:text-xl text-yellow-300 opacity-0 transition-opacity">2 HIT!</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Round Timer -->
+        <div class="flex flex-col items-center shrink-0 px-1 sm:px-2">
+          <div id="round-label" class="font-arcade text-xs sm:text-sm text-amber-200 tracking-widest">ROUND 1</div>
+          <div id="timer-box" class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-black/80 border-2 border-amber-400/90 flex items-center justify-center shadow-lg">
+            <span id="timer-text" class="font-arcade text-3xl sm:text-4xl text-white">99</span>
+          </div>
+        </div>
+
+        <!-- Player 2: Chandu Chomu -->
+        <div class="flex-1 flex flex-row-reverse items-center gap-2 sm:gap-3 min-w-0">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full border-2 border-sky-400 bg-slate-900 overflow-hidden shadow-lg shadow-sky-500/30 shrink-0">
+            <img id="portrait-chandu" src="f4dfea0a-d7a8-4b79-8454-395753cb6ac4-1_all_1346.jpg" crossorigin="anonymous" alt="Chandu Chomu" class="w-full h-full object-cover object-top" />
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between mb-1">
+              <span id="chandu-hp-num" class="text-xs sm:text-sm font-black text-white/90">100</span>
+              <span class="font-arcade text-lg sm:text-2xl text-sky-300 glow-text-blue truncate">CHANDU CHOMU</span>
+            </div>
+            <div class="w-full h-4 sm:h-6 bg-black/75 border-2 border-white/80 rounded-sm overflow-hidden hp-skew-right relative">
+              <div id="chandu-hp-trail" class="absolute inset-y-0 right-0 bg-red-600/80 hp-damage-trail" style="width:100%"></div>
+              <div id="chandu-hp-bar" class="absolute inset-y-0 right-0 hp-fill-chandu" style="width:100%"></div>
+            </div>
+            <div class="w-3/4 ml-auto h-2 bg-black/70 border border-sky-300/60 rounded-sm overflow-hidden hp-skew-right mt-1 relative">
+              <div id="chandu-sp-bar" class="h-full sp-fill-chandu ml-auto" style="width:30%"></div>
+            </div>
+            <div class="flex items-center justify-between mt-1">
+              <span id="chandu-combo" class="font-arcade text-base sm:text-xl text-cyan-300 opacity-0 transition-opacity">2 HIT!</span>
+              <div id="chandu-wins" class="flex gap-1.5">
+                <span class="w-3 h-3 rounded-full border border-sky-300 bg-black/60 inline-block"></span>
+                <span class="w-3 h-3 rounded-full border border-sky-300 bg-black/60 inline-block"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Utility Bar -->
+      <div class="flex items-center justify-between mt-2 pointer-events-auto">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-mute" class="arcade-btn px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold flex items-center gap-1 cursor-pointer">
+            <span id="mute-icon">🔊</span> <span id="mute-text">Voice & SFX ON</span>
+          </button>
+          <button id="btn-voice-test" class="arcade-btn px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer hover:bg-white/20">
+            🎤 Test Voice
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <span id="mode-badge" class="hidden sm:inline-block bg-black/50 border border-white/20 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-200">1P vs AI</span>
+          <button id="btn-pause" class="arcade-btn px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer">
+            ⚙️ Menu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Banner (FIGHT / K.O. / Round Over) -->
+  <div id="center-banner" class="fixed inset-0 z-20 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="center-banner-text" class="font-arcade text-6xl sm:text-8xl text-yellow-300 glow-text-gold tracking-wider transform scale-90 transition-transform duration-200">FIGHT!</div>
+  </div>
+
+  <!-- Bottom On-Screen Controls: Virtual Joystick (Left) + Action Buttons (Right) -->
+  <div id="controls" class="fixed bottom-0 inset-x-0 z-30 p-3 sm:p-5 pointer-events-none">
+    <div class="max-w-5xl mx-auto flex items-end justify-between gap-3">
+      <!-- Virtual Joystick -->
+      <div class="flex flex-col items-center gap-1 pointer-events-auto">
+        <div id="joystick-base">
+          <span class="absolute top-1.5 left-1/2 -translate-x-1/2 text-[10px] text-white/40 font-black">▲</span>
+          <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] text-white/40 font-black">🛡</span>
+          <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-white/40 font-black">◀</span>
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-white/40 font-black">▶</span>
+          <div id="joystick-knob"></div>
+        </div>
+        <span class="text-[10px] font-bold text-white/60 tracking-wider uppercase">Joystick</span>
+      </div>
+
+      <!-- Tactile Arcade Action Buttons -->
+      <div class="flex flex-col items-end gap-2 pointer-events-auto">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button data-action="talk" class="arcade-btn px-3 h-10 sm:h-11 rounded-2xl text-[11px] sm:text-xs font-black bg-purple-600/50 border-purple-300/70 cursor-pointer">💬 TALK (T)</button>
+          <button data-action="taunt" class="arcade-btn px-3 h-10 sm:h-11 rounded-2xl text-sm sm:text-base font-black bg-pink-600/60 border-pink-300/80 cursor-pointer" title="Middle Finger Gesture">🖕 TAUNT (F)</button>
+          <button data-action="block" class="arcade-btn px-3 h-10 sm:h-11 rounded-2xl text-[11px] sm:text-xs font-black bg-sky-600/50 border-sky-300/70 cursor-pointer">🛡 BLOCK</button>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button data-action="punch" class="arcade-btn px-4 h-12 sm:h-14 rounded-2xl text-xs sm:text-sm font-black bg-orange-600/70 border-orange-300/80 cursor-pointer">👊 PUNCH</button>
+          <button data-action="kick" class="arcade-btn px-4 h-12 sm:h-14 rounded-2xl text-xs sm:text-sm font-black bg-red-600/70 border-red-300/80 cursor-pointer">🦵 KICK</button>
+          <button data-action="special" class="arcade-btn px-4 h-12 sm:h-14 rounded-2xl text-xs sm:text-sm font-black bg-yellow-500/85 border-yellow-200 text-slate-950 cursor-pointer">⚡ SUPER</button>
+        </div>
+      </div>
+    </div>
+    <div class="hidden md:block text-center text-[11px] text-white/60 mt-1.5 font-medium">
+      P1: A/D Move · W Jump · S Block · J/K Punch · L/U Kick · I Super · F/M Middle Finger Taunt · T Talk &nbsp;|&nbsp; P2 (2P Mode): ←/→ Move · ↑ Jump · ↓ Block · 1-5 Attacks
+    </div>
+  </div>
+
+  <!-- Title / Menu Overlay (Permanent Photos, NO Upload Button) -->
+  <div id="overlay-menu" class="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4">
+    <div class="w-full max-w-2xl bg-slate-900/95 border-2 border-amber-400/60 rounded-3xl p-5 sm:p-7 shadow-2xl text-white text-center max-h-[95vh] overflow-y-auto">
+      <div class="text-xs sm:text-sm uppercase tracking-[0.25em] text-amber-300 font-bold mb-1">Sunset Rooftop Championship</div>
+      <h1 class="font-arcade text-4xl sm:text-6xl leading-none mb-2">
+        <span class="text-amber-300 glow-text-gold">ASHU BOOBIE</span>
+        <span class="text-white mx-2 text-3xl sm:text-5xl">VS</span>
+        <span class="text-sky-300 glow-text-blue">CHANDU CHOMU</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-300 mb-5">3D fighting showdown with permanent face textures, virtual joystick, Hinglish banter &amp; middle finger taunt!</p>
+
+      <div class="grid grid-cols-2 gap-3 sm:gap-5 mb-5">
+        <div class="bg-slate-800/80 border border-amber-400/40 rounded-2xl p-3 flex flex-col items-center">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-amber-400 mb-2 bg-slate-950 shadow-lg shadow-amber-500/20">
+            <img id="preview-ashu" src="f4dfea0a-d7a8-4b79-8454-395753cb6ac4-1_all_1748_2.jpg" crossorigin="anonymous" alt="Ashu Boobie" class="w-full h-full object-cover object-top" />
+          </div>
+          <div class="font-arcade text-xl text-amber-300">Ashu Boobie</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Navy Polka Shirt · Power Brawler</div>
+        </div>
+        <div class="bg-slate-800/80 border border-sky-400/40 rounded-2xl p-3 flex flex-col items-center">
+          <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-sky-400 mb-2 bg-slate-950 shadow-lg shadow-sky-500/20">
+            <img id="preview-chandu" src="f4dfea0a-d7a8-4b79-8454-395753cb6ac4-1_all_1346.jpg" crossorigin="anonymous" alt="Chandu Chomu" class="w-full h-full object-cover object-top" />
+          </div>
+          <div class="font-arcade text-xl text-sky-300">Chandu Chomu</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Denim Overshirt · Speed Striker</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-5">
+        <button id="mode-1p" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 border-amber-400 bg-amber-500/25 text-amber-200 cursor-pointer">
+          🤖 1P vs AI
+        </button>
+        <button id="mode-2p" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 border-slate-600 bg-slate-800 text-slate-300 cursor-pointer">
+          👥 2P Local
+        </button>
+      </div>
+
+      <button id="btn-start" class="w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 font-arcade text-2xl sm:text-3xl tracking-wider text-white shadow-lg shadow-orange-500/40 hover:brightness-110 active:scale-95 transition cursor-pointer">
+        FIGHT NOW!
+      </button>
+    </div>
+  </div>
+
+  <!-- Match Over Overlay -->
+  <div id="overlay-gameover" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-slate-900/95 border-2 border-yellow-400 rounded-3xl p-6 text-center shadow-2xl">
+      <div class="text-xs uppercase tracking-[0.25em] text-yellow-300 font-bold mb-1">Match Complete</div>
+      <h2 id="winner-text" class="font-arcade text-4xl sm:text-5xl text-white glow-text-gold mb-2">ASHU BOOBIE WINS!</h2>
+      <p id="winner-sub" class="text-sm text-slate-300 mb-5">What a crazy rooftop battle!</p>
+      <div class="flex gap-3 justify-center">
+        <button id="btn-rematch" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 font-arcade text-2xl text-white shadow-lg cursor-pointer hover:brightness-110">
+          REMATCH
+        </button>
+        <button id="btn-back-menu" class="px-6 py-3 rounded-2xl bg-slate-800 border-2 border-slate-600 font-bold text-sm text-slate-200 cursor-pointer hover:bg-slate-700">
+          Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. AUDIO ENGINE (Web Audio SFX + Web Speech API Hinglish Voices)
+    // =========================================================================
+    const DIALOGUES = [
+      { ashu: "Priyanka ki yaad aa rhi hai.", chandu: "Bete tum toh Priyanka ke Aashiq nikle." },
+      { ashu: "Chup mala ka diwana!", chandu: "Ha mai hun mala ka diwana!" },
+      { ashu: "Manager ke sath kaisa laga?", chandu: "Manager ke sath maja agya!" },
+      { ashu: "Aaja daba le mera!", chandu: "Gop gop!" }
+    ];
+    const HIT_REACTIONS = ["Aha!", "Waha!", "Maja aaya!", "Oye hoye!", "Kya shot hai!", "Gop gop!"];
+    const TAUNT_LINES = ["Ye le!", "Oye chomu!", "Nikhal pehli fursat mein!", "Aukaat mein reh!"];
+
+    const AudioEngine = {
+      ctx: null,
+      muted: false,
+      voices: [],
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.loadVoices();
+      },
+      loadVoices() {
+        if (!('speechSynthesis' in window)) return;
+        this.voices = window.speechSynthesis.getVoices();
+      },
+      getBestVoice() {
+        if (!this.voices || !this.voices.length) this.loadVoices();
+        const hi = this.voices.filter(v => v.lang.toLowerCase().startsWith('hi') || v.lang.toLowerCase() === 'en-in');
+        return (hi.length ? hi[0] : this.voices[0]) || null;
+      },
+      playWhoosh() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.14);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.15);
+      },
+      playTauntSound() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.34);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.38);
+      },
+      playHit(type = 'punch') {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type === 'kick' ? 'sawtooth' : 'sine';
+        osc.frequency.setValueAtTime(type === 'kick' ? 140 : 190, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+        gain.gain.setValueAtTime(type === 'kick' ? 0.35 : 0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.2);
+
+        const bufferSize = this.ctx.sampleRate * 0.08;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = type === 'kick' ? 900 : 1600;
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.22, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        noise.connect(filter); filter.connect(nGain); nGain.connect(this.ctx.destination);
+        noise.start(now);
+      },
+      playBlock() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.11);
+      },
+      playBell() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [587, 880, 1174].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.02);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.02); osc.stop(now + 0.9);
+        });
+      },
+      speak(text, speaker = 'ashu', onEnd = null, interrupt = false) {
+        if (this.muted || !('speechSynthesis' in window)) {
+          if (onEnd) setTimeout(onEnd, 1400);
+          return;
+        }
+        try {
+          if (interrupt) window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const voice = this.getBestVoice();
+          if (voice) utter.voice = voice;
+          utter.lang = voice ? voice.lang : 'en-IN';
+          utter.rate = speaker === 'ashu' ? 1.0 : 1.08;
+          utter.pitch = speaker === 'ashu' ? 0.92 : 1.16;
+          utter.volume = 1.0;
+          utter.onend = () => { if (onEnd) onEnd(); };
+          utter.onerror = () => { if (onEnd) onEnd(); };
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          if (onEnd) setTimeout(onEnd, 1400);
+        }
+      }
+    };
+    if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = () => AudioEngine.loadVoices();
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, LIGHTING & SUNSET ROOFTOP ARENA
+    // =========================================================================
+    const container = document.getElementById('game-canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1f1333);
+    scene.fog = new THREE.FogExp2(0x2d1638, 0.024);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(0, 3.2, 11.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffcf9e, 0x262040, 0.95));
+
+    const sunLight = new THREE.DirectionalLight(0xffe0b2, 1.85);
+    sunLight.position.set(8, 13, 8);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 36;
+    sunLight.shadow.camera.left = -12;
+    sunLight.shadow.camera.right = 12;
+    sunLight.shadow.camera.top = 12;
+    sunLight.shadow.camera.bottom = -4;
+    scene.add(sunLight);
+
+    const rimAmber = new THREE.PointLight(0xf59e0b, 1.6, 20);
+    rimAmber.position.set(-7, 4.5, -5);
+    scene.add(rimAmber);
+
+    const rimBlue = new THREE.PointLight(0x38bdf8, 1.6, 20);
+    rimBlue.position.set(7, 4.5, -5);
+    scene.add(rimBlue);
+
+    function createRingTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#252136';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 32) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(256, 256, 125, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(256, 256, 145, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.font = 'bold 90px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('VS', 256, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const ringFloor = new THREE.Mesh(
+      new THREE.BoxGeometry(17, 1.0, 9.5),
+      new THREE.MeshStandardMaterial({ map: createRingTexture(), roughness: 0.55, metalness: 0.15 })
+    );
+    ringFloor.position.set(0, -0.5, 0);
+    ringFloor.receiveShadow = true;
+    scene.add(ringFloor);
+
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
+    [[-8.2, -4.4], [8.2, -4.4], [-8.2, 4.4], [8.2, 4.4]].forEach(([x, z], idx) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.0, 12), pillarMat);
+      p.position.set(x, 1.4, z); p.castShadow = true; scene.add(p);
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 12, 12),
+        new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0xf59e0b : 0x38bdf8, emissive: idx % 2 === 0 ? 0x78350f : 0x0369a1 })
+      );
+      cap.position.set(x, 2.95, z); scene.add(cap);
+    });
+
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+    [1.1, 1.85, 2.6].forEach(y => {
+      const backRope = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 16.4, 8), ropeMat);
+      backRope.rotation.z = Math.PI / 2; backRope.position.set(0, y, -4.4); scene.add(backRope);
+    });
+
+    const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(6.5, 32), new THREE.MeshBasicMaterial({ color: 0xff8c42 }));
+    sunDisc.position.set(0, 6.2, -32); scene.add(sunDisc);
+
+    for (let i = -10; i <= 10; i++) {
+      const h = 4 + Math.abs(Math.sin(i * 1.7)) * 12;
+      const w = 1.7 + Math.abs(Math.cos(i * 2.1)) * 1.6;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2), new THREE.MeshStandardMaterial({ color: 0x160f29, roughness: 0.9 }));
+      b.position.set(i * 2.8, h / 2 - 4, -22 - (Math.abs(i) % 3) * 3); scene.add(b);
+      if (Math.abs(i) % 2 === 0) {
+        const win = new THREE.Mesh(
+          new THREE.PlaneGeometry(w * 0.65, h * 0.55),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.14 })
+        );
+        win.position.set(i * 2.8, h * 0.35 - 1, -20.9 - (Math.abs(i) % 3) * 3); scene.add(win);
+      }
+    }
+
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(90 * 3);
+    for (let i = 0; i < 90; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 20;
+      dustPos[i * 3 + 1] = Math.random() * 8;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 12;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffe4b5, size: 0.08, transparent: true, opacity: 0.55 }));
+    scene.add(dustPoints);
+
+    // =========================================================================
+    // 3. PERMANENT FACE TEXTURES & ARTICULATED 3D FIGHTERS (WITH FINGERS!)
+    // =========================================================================
+    function createFallbackFaceTexture(label, bgColor, accentColor) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgColor; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#d4a373';
+      ctx.beginPath(); ctx.arc(128, 132, 88, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1f2937';
+      ctx.beginPath(); ctx.arc(96, 114, 11, 0, Math.PI * 2); ctx.arc(160, 114, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(128, 152, 28, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.fillStyle = accentColor; ctx.fillRect(0, 206, 256, 50);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, 128, 240);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createFighter(config) {
+      const { isAshu, shirtColor, pantsColor, gloveColor, skinColor, fallbackLabel, accentHex } = config;
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.55 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, 0.44), shirtMat);
+      torso.position.y = 1.48; torso.castShadow = true; bodyPivot.add(torso);
+
+      const innerTee = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.82, 0.46),
+        new THREE.MeshStandardMaterial({ color: isAshu ? 0xf59e0b : 0xf8fafc, roughness: 0.7 })
+      );
+      innerTee.position.set(0, 1.48, 0); bodyPivot.add(innerTee);
+
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.2, 0.42), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 }));
+      belt.position.y = 0.96; bodyPivot.add(belt);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 2.26, 0); bodyPivot.add(headGroup);
+
+      const headBase = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), skinMat);
+      headBase.scale.set(1, 1.12, 0.96); headBase.castShadow = true; headGroup.add(headBase);
+
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.33, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.85 })
+      );
+      hair.position.set(0, 0.06, -0.02); headGroup.add(hair);
+
+      const faceMat = new THREE.MeshBasicMaterial({
+        map: createFallbackFaceTexture(fallbackLabel, isAshu ? '#1e293b' : '#0f172a', accentHex),
+        side: THREE.DoubleSide
+      });
+      const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.295, 24), faceMat);
+      facePlate.position.set(0, 0.01, 0.305); headGroup.add(facePlate);
+
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.52, 1.82, 0); bodyPivot.add(shoulder);
+        const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.46, 10), shirtMat);
+        upper.position.y = -0.22; upper.castShadow = true; shoulder.add(upper);
+
+        const elbow = new THREE.Group();
+        elbow.position.y = -0.44; shoulder.add(elbow);
+        const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.42, 10), skinMat);
+        fore.position.y = -0.21; fore.castShadow = true; elbow.add(fore);
+
+        // Articulated hand with visible fingers so middle finger taunt is clear
+        const hand = new THREE.Group();
+        hand.position.y = -0.45; elbow.add(hand);
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.09), skinMat);
+        palm.castShadow = true; hand.add(palm);
+
+        const middleFinger = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.22, 8), skinMat);
+        middleFinger.position.set(0, -0.14, 0);
+        hand.add(middleFinger);
+
+        // Glove cuff ring
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.08, 10), new THREE.MeshStandardMaterial({ color: gloveColor, roughness: 0.35 }));
+        cuff.position.y = 0.07; hand.add(cuff);
+
+        return { shoulder, elbow, hand, middleFinger };
+      }
+
+      function makeLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.22, 0.88, 0); bodyPivot.add(hip);
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.115, 0.48, 10), pantsMat);
+        thigh.position.y = -0.24; thigh.castShadow = true; hip.add(thigh);
+        const knee = new THREE.Group();
+        knee.position.y = -0.46; hip.add(knee);
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.42, 10), pantsMat);
+        shin.position.y = -0.21; shin.castShadow = true; knee.add(shin);
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.36), shoeMat);
+        shoe.position.set(0, -0.44, 0.08); shoe.castShadow = true; knee.add(shoe);
+        return { hip, knee };
+      }
+
+      return {
+        isAshu, root, bodyPivot, headGroup, facePlate,
+        leftArm: makeArm(-1),
+        rightArm: makeArm(1),
+        leftLeg: makeLeg(-1),
+        rightLeg: makeLeg(1),
+        x: isAshu ? -3.2 : 3.2,
+        y: 0, vx: 0, vy: 0,
+        facing: isAshu ? 1 : -1,
+        hp: 100, special: 30, wins: 0,
+        state: 'idle', stateTimer: 0,
+        hitConnected: false, combo: 0, comboTimer: 0
+      };
+    }
+
+    const ashu = createFighter({
+      isAshu: true, shirtColor: 0x1d3557, pantsColor: 0x2b50aa, gloveColor: 0xf59e0b,
+      skinColor: 0xd9a077, fallbackLabel: 'ASHU', accentHex: '#f59e0b'
+    });
+    const chandu = createFighter({
+      isAshu: false, shirtColor: 0x1e40af, pantsColor: 0x1d4ed8, gloveColor: 0x0ea5e9,
+      skinColor: 0xc68b63, fallbackLabel: 'CHANDU', accentHex: '#0ea5e9'
+    });
+    scene.add(ashu.root);
+    scene.add(chandu.root);
+
+    const textureLoader = new THREE.TextureLoader();
+    textureLoader.setCrossOrigin('anonymous');
+
+    function applyPermanentFace(fighter, url, isAshu) {
+      textureLoader.load(
+        url,
+        (tex) => {
+          tex.encoding = THREE.sRGBEncoding;
+          fighter.facePlate.material.map = tex;
+          fighter.facePlate.material.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          const fallbackUrl = createFallbackFaceTexture(
+            isAshu ? 'ASHU' : 'CHANDU',
+            isAshu ? '#1e293b' : '#0f172a',
+            isAshu ? '#f59e0b' : '#0ea5e9'
+          ).image.toDataURL();
+          const p = document.getElementById(isAshu ? 'portrait-ashu' : 'portrait-chandu');
+          const pv = document.getElementById(isAshu ? 'preview-ashu' : 'preview-chandu');
+          if (p) p.src = fallbackUrl;
+          if (pv) pv.src = fallbackUrl;
+        }
+      );
+    }
+
+    // Exact requested permanent filenames
+    applyPermanentFace(ashu, 'f4dfea0a-d7a8-4b79-8454-395753cb6ac4-1_all_1748_2.jpg', true);
+    applyPermanentFace(chandu, 'f4dfea0a-d7a8-4b79-8454-395753cb6ac4-1_all_1346.jpg', false);
+
+    // =========================================================================
+    // 4. HIT SPARK PARTICLES & SHOCKWAVE RINGS
+    // =========================================================================
+    const particles = [];
+    const sparkGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    function spawnHitFX(x, y, colorHex) {
+      for (let i = 0; i < 14; i++) {
+        const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: colorHex }));
+        m.position.set(x, y, (Math.random() - 0.5) * 0.4);
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 2.5 + Math.random() * 5.5;
+        scene.add(m);
+        particles.push({ mesh: m, vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd + 1.4, life: 0.35 + Math.random() * 0.25 });
+      }
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.12, 0.26, 20),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      ring.position.set(x, y, 0.3); scene.add(ring);
+      particles.push({ mesh: ring, ring: true, life: 0.28, maxLife: 0.28 });
+    }
+
+    // =========================================================================
+    // 5. VIRTUAL JOYSTICK & CONTROLS
+    // =========================================================================
+    let joyMoveX = 0;
+    let joyBlock = false;
+    let joyJumpLock = false;
+    const joyBase = document.getElementById('joystick-base');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyDragging = false;
+    const JOY_MAX_RADIUS = 36;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > JOY_MAX_RADIUS) {
+        dx = (dx / dist) * JOY_MAX_RADIUS;
+        dy = (dy / dist) * JOY_MAX_RADIUS;
+      }
+      joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyMoveX = dx / JOY_MAX_RADIUS;
+      if (Math.abs(joyMoveX) < 0.15) joyMoveX = 0;
+
+      if (dy < -22 && !joyJumpLock && gameActive) {
+        joyJumpLock = true;
+        tryJump(ashu);
+      } else if (dy > -12) {
+        joyJumpLock = false;
+      }
+      joyBlock = dy > 20;
+    }
+
+    function resetJoystick() {
+      joyDragging = false;
+      joyMoveX = 0;
+      joyBlock = false;
+      joyJumpLock = false;
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+    }
+
+    joyBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      AudioEngine.init();
+      joyDragging = true;
+      joyBase.setPointerCapture(e.pointerId);
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointermove', (e) => {
+      if (!joyDragging) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointerup', resetJoystick);
+    joyBase.addEventListener('pointercancel', resetJoystick);
+
+    // =========================================================================
+    // 6. GAME STATE, COMBAT, TAUNT & HINGLISH DIALOGUES
+    // =========================================================================
+    let gameActive = false;
+    let isTwoPlayer = false;
+    let roundNumber = 1;
+    let roundTimer = 99;
+    let timerAccum = 0;
+    let cameraShake = 0;
+    let hitStopTimer = 0;
+    let tauntZoomTimer = 0;
+
+    let dialogueIndex = 0;
+    let dialogueBusy = false;
+    let dialogueCooldown = 7;
+
+    const keys = {};
+    const touchActions = { block: false };
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (!gameActive) return;
+      if (e.code === 'KeyJ') tryAttack(ashu, 'punch');
+      if (e.code === 'KeyK') tryAttack(ashu, 'heavy');
+      if (e.code === 'KeyL') tryAttack(ashu, 'kick');
+      if (e.code === 'KeyU') tryAttack(ashu, 'spin');
+      if (e.code === 'KeyI') tryAttack(ashu, 'special');
+      if (e.code === 'KeyW') tryJump(ashu);
+      if (e.code === 'KeyT') triggerNextDialogue();
+      if (e.code === 'KeyF' || e.code === 'KeyM') tryTaunt(ashu);
+
+      if (isTwoPlayer) {
+        if (e.code === 'Digit1' || e.code === 'Numpad1') tryAttack(chandu, 'punch');
+        if (e.code === 'Digit2' || e.code === 'Numpad2') tryAttack(chandu, 'heavy');
+        if (e.code === 'Digit3' || e.code === 'Numpad3') tryAttack(chandu, 'kick');
+        if (e.code === 'Digit4' || e.code === 'Numpad4') tryAttack(chandu, 'spin');
+        if (e.code === 'Digit5' || e.code === 'Numpad5') tryAttack(chandu, 'special');
+        if (e.code === 'ArrowUp') tryJump(chandu);
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    document.querySelectorAll('[data-action]').forEach(btn => {
+      const action = btn.dataset.action;
+      const start = (e) => {
+        e.preventDefault();
+        if (!gameActive) return;
+        AudioEngine.init();
+        if (action === 'punch') tryAttack(ashu, Math.random() < 0.4 ? 'heavy' : 'punch');
+        else if (action === 'kick') tryAttack(ashu, Math.random() < 0.35 ? 'spin' : 'kick');
+        else if (action === 'special') tryAttack(ashu, 'special');
+        else if (action === 'talk') triggerNextDialogue();
+        else if (action === 'taunt') tryTaunt(ashu);
+        else if (action === 'block') touchActions.block = true;
+      };
+      const end = (e) => {
+        e.preventDefault();
+        if (action === 'block') touchActions.block = false;
+      };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', end);
+      btn.addEventListener('pointerleave', end);
+      btn.addEventListener('pointercancel', end);
+    });
+
+    function showBanner(text, duration = 1200) {
+      const b = document.getElementById('center-banner');
+      const t = document.getElementById('center-banner-text');
+      t.textContent = text; b.style.opacity = '1'; t.style.transform = 'scale(1.05)';
+      setTimeout(() => { b.style.opacity = '0'; t.style.transform = 'scale(0.9)'; }, duration);
+    }
+
+    function worldToScreen(x, y, z = 0) {
+      const v = new THREE.Vector3(x, y, z).project(camera);
+      return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+    }
+
+    function showHitPopup(x, y, text, color = '#fde047') {
+      const pos = worldToScreen(x, y, 0);
+      const el = document.createElement('div');
+      el.className = 'hit-popup';
+      el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+      el.style.color = color; el.textContent = text;
+      document.getElementById('popup-layer').appendChild(el);
+      setTimeout(() => el.remove(), 800);
+    }
+
+    function triggerNextDialogue() {
+      if (dialogueBusy || !gameActive) return;
+      const line = DIALOGUES[dialogueIndex % DIALOGUES.length];
+      dialogueIndex++; dialogueBusy = true; dialogueCooldown = 10;
+
+      const bAshu = document.getElementById('bubble-ashu');
+      const bChandu = document.getElementById('bubble-chandu');
+      bAshu.textContent = line.ashu;
+      bAshu.classList.add('visible'); bChandu.classList.remove('visible');
+
+      AudioEngine.speak(line.ashu, 'ashu', () => {
+        setTimeout(() => {
+          bAshu.classList.remove('visible');
+          bChandu.textContent = line.chandu;
+          bChandu.classList.add('visible');
+          AudioEngine.speak(line.chandu, 'chandu', () => {
+            setTimeout(() => { bChandu.classList.remove('visible'); dialogueBusy = false; }, 650);
+          });
+        }, 250);
+      }, true);
+    }
+
+    function tryTaunt(f) {
+      if (['hit', 'ko', 'taunt'].includes(f.state)) return;
+      f.state = 'taunt';
+      f.stateTimer = 1.15;
+      f.vx = 0;
+      tauntZoomTimer = 1.15;
+      AudioEngine.playTauntSound();
+      const line = TAUNT_LINES[Math.floor(Math.random() * TAUNT_LINES.length)];
+      showHitPopup(f.x, f.y + 2.8, '🖕 ' + line, '#f472b6');
+      AudioEngine.speak(line, f.isAshu ? 'ashu' : 'chandu', null, true);
+    }
+
+    function tryJump(f) {
+      if (f.y <= 0.01 && f.state !== 'hit' && f.state !== 'ko' && !['punch','heavy','kick','spin','special','taunt'].includes(f.state)) {
+        f.vy = 11.2; f.state = 'jump';
+      }
+    }
+
+    function tryAttack(f, type) {
+      if (['punch','heavy','kick','spin','special','hit','ko','taunt'].includes(f.state)) return;
+      if (type === 'special' && f.special < 100) {
+        showHitPopup(f.x, f.y + 2.2, 'NEED 100%!', '#fbbf24');
+        return;
+      }
+      if (type === 'special') {
+        f.special = 0; updateHUD(); cameraShake = 0.36;
+        AudioEngine.speak(f.isAshu ? 'Super Ashu Attack!' : 'Chandu Power!', f.isAshu ? 'ashu' : 'chandu', null, true);
+      }
+      f.state = type;
+      const durations = { punch: 0.28, heavy: 0.38, kick: 0.40, spin: 0.48, special: 0.62 };
+      f.stateTimer = durations[type] || 0.32;
+      f.hitConnected = false;
+      AudioEngine.playWhoosh();
+    }
+
+    function updateHUD() {
+      document.getElementById('ashu-hp-bar').style.width = ashu.hp + '%';
+      document.getElementById('ashu-hp-trail').style.width = ashu.hp + '%';
+      document.getElementById('ashu-hp-num').textContent = Math.ceil(ashu.hp);
+      const aSp = document.getElementById('ashu-sp-bar');
+      aSp.style.width = Math.min(100, ashu.special) + '%';
+      aSp.classList.toggle('sp-ready', ashu.special >= 100);
+
+      document.getElementById('chandu-hp-bar').style.width = chandu.hp + '%';
+      document.getElementById('chandu-hp-trail').style.width = chandu.hp + '%';
+      document.getElementById('chandu-hp-num').textContent = Math.ceil(chandu.hp);
+      const cSp = document.getElementById('chandu-sp-bar');
+      cSp.style.width = Math.min(100, chandu.special) + '%';
+      cSp.classList.toggle('sp-ready', chandu.special >= 100);
+
+      document.getElementById('timer-text').textContent = Math.max(0, Math.ceil(roundTimer));
+      document.getElementById('round-label').textContent = 'ROUND ' + roundNumber;
+
+      const aDots = document.getElementById('ashu-wins').children;
+      const cDots = document.getElementById('chandu-wins').children;
+      for (let i = 0; i < 2; i++) {
+        aDots[i].style.background = i < ashu.wins ? '#f59e0b' : 'rgba(0,0,0,0.6)';
+        cDots[i].style.background = i < chandu.wins ? '#0ea5e9' : 'rgba(0,0,0,0.6)';
+      }
+
+      const ac = document.getElementById('ashu-combo');
+      ac.textContent = ashu.combo + ' HIT!'; ac.style.opacity = ashu.combo >= 2 ? '1' : '0';
+      const cc = document.getElementById('chandu-combo');
+      cc.textContent = chandu.combo + ' HIT!'; cc.style.opacity = chandu.combo >= 2 ? '1' : '0';
+    }
+
+    function resetRound() {
+      ashu.hp = 100; ashu.special = 30; ashu.x = -3.2; ashu.y = 0; ashu.vx = 0; ashu.vy = 0; ashu.state = 'idle'; ashu.combo = 0;
+      chandu.hp = 100; chandu.special = 30; chandu.x = 3.2; chandu.y = 0; chandu.vx = 0; chandu.vy = 0; chandu.state = 'idle'; chandu.combo = 0;
+      roundTimer = 99; dialogueCooldown = 6; updateHUD();
+      showBanner('ROUND ' + roundNumber + ' - FIGHT!', 1300);
+      AudioEngine.playBell();
+    }
+
+    function handleKO(winner, loser) {
+      gameActive = false; loser.state = 'ko'; winner.wins++; updateHUD();
+      showBanner('K.O.!', 1500); AudioEngine.playBell();
+      AudioEngine.speak(winner.isAshu ? 'Ashu Boobie wins!' : 'Chandu Chomu wins!', winner.isAshu ? 'ashu' : 'chandu', null, true);
+
+      setTimeout(() => {
+        if (winner.wins >= 2) {
+          document.getElementById('winner-text').textContent = winner.isAshu ? 'ASHU BOOBIE WINS!' : 'CHANDU CHOMU WINS!';
+          document.getElementById('winner-sub').textContent = winner.isAshu ? 'Priyanka would be proud!' : 'Manager ke sath maja aa gaya!';
+          const go = document.getElementById('overlay-gameover');
+          go.classList.remove('hidden'); go.classList.add('flex');
+        } else {
+          roundNumber++; gameActive = true; resetRound();
+        }
+      }, 1700);
+    }
+
+    // UI Buttons
+    document.getElementById('mode-1p').addEventListener('click', () => {
+      isTwoPlayer = false;
+      document.getElementById('mode-badge').textContent = '1P vs AI';
+      document.getElementById('mode-1p').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 border-amber-400 bg-amber-500/25 text-amber-200 cursor-pointer';
+      document.getElementById('mode-2p').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 border-slate-600 bg-slate-800 text-slate-300 cursor-pointer';
+    });
+    document.getElementById('mode-2p').addEventListener('click', () => {
+      isTwoPlayer = true;
+      document.getElementById('mode-badge').textContent = '2P Local';
+      document.getElementById('mode-2p').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 border-sky-400 bg-sky-500/25 text-sky-200 cursor-pointer';
+      document.getElementById('mode-1p').className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-black border-2 border-slate-600 bg-slate-800 text-slate-300 cursor-pointer';
+    });
+    document.getElementById('btn-start').addEventListener('click', () => {
+      AudioEngine.init();
+      document.getElementById('overlay-menu').style.display = 'none';
+      ashu.wins = 0; chandu.wins = 0; roundNumber = 1; gameActive = true; resetRound();
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      gameActive = false; document.getElementById('overlay-menu').style.display = 'flex';
+    });
+    document.getElementById('btn-rematch').addEventListener('click', () => {
+      AudioEngine.init();
+      const go = document.getElementById('overlay-gameover');
+      go.classList.add('hidden'); go.classList.remove('flex');
+      ashu.wins = 0; chandu.wins = 0; roundNumber = 1; gameActive = true; resetRound();
+    });
+    document.getElementById('btn-back-menu').addEventListener('click', () => {
+      const go = document.getElementById('overlay-gameover');
+      go.classList.add('hidden'); go.classList.remove('flex');
+      document.getElementById('overlay-menu').style.display = 'flex';
+    });
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      AudioEngine.muted = !AudioEngine.muted;
+      document.getElementById('mute-icon').textContent = AudioEngine.muted ? '🔇' : '🔊';
+      document.getElementById('mute-text').textContent = AudioEngine.muted ? 'Muted' : 'Voice & SFX ON';
+      if (AudioEngine.muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    });
+    document.getElementById('btn-voice-test').addEventListener('click', () => {
+      AudioEngine.init(); AudioEngine.speak("Aha! Waha! Maja aaya!", 'ashu', null, true);
+    });
+
+    // =========================================================================
+    // 7. FIGHTER PHYSICS, ANIMATION & AI
+    // =========================================================================
+    function updateAI(dt) {
+      if (chandu.state === 'hit' || chandu.state === 'ko' || ['punch','heavy','kick','spin','special','taunt'].includes(chandu.state)) return;
+      const dist = Math.abs(ashu.x - chandu.x);
+      if (dist > 2.25) {
+        chandu.vx = (ashu.x < chandu.x ? -1 : 1) * 3.8; chandu.state = 'walk';
+      } else {
+        chandu.vx = 0;
+        if (Math.random() < dt * 2.2) {
+          const r = Math.random();
+          if (chandu.special >= 100 && r < 0.25) tryAttack(chandu, 'special');
+          else if (r < 0.35) tryAttack(chandu, 'punch');
+          else if (r < 0.6) tryAttack(chandu, 'kick');
+          else if (r < 0.78) tryAttack(chandu, 'heavy');
+          else { chandu.state = 'block'; chandu.stateTimer = 0.45; }
+        } else chandu.state = 'idle';
+      }
+    }
+
+    function updateFighter(f, opp, dt, t) {
+      if (f.state !== 'ko') f.facing = opp.x >= f.x ? 1 : -1;
+      if (f.comboTimer > 0) {
+        f.comboTimer -= dt;
+        if (f.comboTimer <= 0) { f.combo = 0; updateHUD(); }
+      }
+
+      if (f.stateTimer > 0) {
+        f.stateTimer -= dt;
+        const isAtk = ['punch','heavy','kick','spin','special'].includes(f.state);
+        if (isAtk && !f.hitConnected && f.stateTimer < 0.24) {
+          const reachMap = { punch: 2.25, heavy: 2.4, kick: 2.65, spin: 2.9, special: 3.6 };
+          const dmgMap = { punch: 8, heavy: 13, kick: 12, spin: 16, special: 28 };
+          if (Math.abs(opp.x - f.x) < (reachMap[f.state] || 2.3) && Math.abs(opp.y - f.y) < 1.8 && opp.state !== 'ko') {
+            f.hitConnected = true;
+            const dmg = dmgMap[f.state] || 10;
+            const hitX = (f.x + opp.x) / 2;
+            const hitY = opp.y + 1.55;
+            if (opp.state === 'block' && f.state !== 'special') {
+              opp.hp = Math.max(0, opp.hp - dmg * 0.22);
+              AudioEngine.playBlock(); spawnHitFX(hitX, hitY, 0x38bdf8);
+              showHitPopup(hitX, hitY, 'BLOCK!', '#38bdf8');
+            } else {
+              opp.hp = Math.max(0, opp.hp - dmg);
+              f.special = Math.min(100, f.special + 16);
+              opp.special = Math.min(100, opp.special + 10);
+              opp.state = 'hit'; opp.stateTimer = f.state === 'special' ? 0.42 : 0.26;
+              opp.vx = -opp.facing * (f.state === 'special' ? 8.5 : (f.state === 'spin' || f.state === 'heavy' ? 5.8 : 3.2));
+              f.combo++; f.comboTimer = 1.6;
+              cameraShake = f.state === 'special' ? 0.48 : (f.state === 'spin' || f.state === 'heavy' ? 0.30 : 0.16);
+              if (f.state === 'special' || f.state === 'heavy' || f.state === 'spin') hitStopTimer = 0.06;
+              AudioEngine.playHit(f.state === 'punch' ? 'punch' : 'kick');
+              spawnHitFX(hitX, hitY, f.state === 'special' ? 0xfef08a : (f.state === 'kick' || f.state === 'spin' ? 0xff4d4d : 0xffd166));
+              if (Math.random() < 0.45 && !dialogueBusy) {
+                const react = HIT_REACTIONS[Math.floor(Math.random() * HIT_REACTIONS.length)];
+                showHitPopup(hitX, hitY, f.state === 'special' ? 'SUPER HIT!' : react, f.state === 'special' ? '#fef08a' : '#fde047');
+                AudioEngine.speak(react, f.isAshu ? 'ashu' : 'chandu', null, true);
+              }
+              if (opp.hp <= 0) handleKO(f, opp);
+            }
+            updateHUD();
+          }
+        }
+        if (f.stateTimer <= 0 && f.state !== 'ko') { f.state = 'idle'; f.vx = 0; }
+      }
+
+      f.x += f.vx * dt;
+      f.x = Math.max(-7.2, Math.min(7.2, f.x));
+      if (f.state === 'hit') f.vx *= 0.88;
+
+      f.vy -= 28 * dt; f.y += f.vy * dt;
+      if (f.y < 0) { f.y = 0; f.vy = 0; if (f.state === 'jump') f.state = 'idle'; }
+
+      f.root.position.set(f.x, f.y, 0);
+      f.root.rotation.y = f.facing === 1 ? Math.PI * 0.44 : -Math.PI * 0.44;
+
+      // Reset poses
+      f.bodyPivot.rotation.set(0, 0, 0);
+      f.bodyPivot.position.set(0, 0, 0);
+      f.leftArm.shoulder.rotation.set(0, 0, 0.15);
+      f.rightArm.shoulder.rotation.set(0, 0, -0.15);
+      f.leftArm.elbow.rotation.set(-0.9, 0, 0);
+      f.rightArm.elbow.rotation.set(-0.9, 0, 0);
+      f.rightArm.middleFinger.scale.set(1, 0.55, 1);
+      f.leftLeg.hip.rotation.set(0, 0, 0);
+      f.rightLeg.hip.rotation.set(0, 0, 0);
+      f.leftLeg.knee.rotation.set(0, 0, 0);
+      f.rightLeg.knee.rotation.set(0, 0, 0);
+
+      if (f.state === 'idle') {
+        f.bodyPivot.position.y = Math.sin(t * 5 + (f.isAshu ? 0 : 1.5)) * 0.04;
+        f.leftArm.shoulder.rotation.x = -0.6; f.rightArm.shoulder.rotation.x = -0.8;
+      } else if (f.state === 'walk') {
+        const s = Math.sin(t * 11);
+        f.leftLeg.hip.rotation.x = s * 0.65; f.rightLeg.hip.rotation.x = -s * 0.65;
+        f.leftArm.shoulder.rotation.x = -0.6 - s * 0.4; f.rightArm.shoulder.rotation.x = -0.6 + s * 0.4;
+      } else if (f.state === 'taunt') {
+        // Raised right arm pointing straight forward with extended middle finger!
+        f.bodyPivot.rotation.y = 0.25;
+        f.rightArm.shoulder.rotation.x = -1.65;
+        f.rightArm.elbow.rotation.x = -0.1;
+        f.rightArm.middleFinger.scale.set(1.25, 1.85, 1.25);
+        f.leftArm.shoulder.rotation.x = -0.4;
+      } else if (f.state === 'punch' || f.state === 'heavy') {
+        f.bodyPivot.rotation.y = f.state === 'heavy' ? 0.45 : 0.25;
+        f.rightArm.shoulder.rotation.x = f.state === 'heavy' ? -2.2 : -1.55;
+        f.rightArm.elbow.rotation.x = f.state === 'heavy' ? -0.35 : -0.1;
+        f.leftArm.shoulder.rotation.x = -0.8; f.leftArm.elbow.rotation.x = -1.4;
+      } else if (f.state === 'kick' || f.state === 'spin') {
+        if (f.state === 'spin') f.bodyPivot.rotation.y = f.stateTimer * 18;
+        f.bodyPivot.rotation.x = -0.25;
+        f.rightLeg.hip.rotation.x = -1.48; f.rightLeg.knee.rotation.x = 0.05;
+        f.leftArm.shoulder.rotation.x = -0.5; f.rightArm.shoulder.rotation.x = 0.4;
+      } else if (f.state === 'special') {
+        f.bodyPivot.rotation.y = f.stateTimer * 24;
+        f.leftArm.shoulder.rotation.x = -1.8; f.rightArm.shoulder.rotation.x = -1.8;
+      } else if (f.state === 'block') {
+        f.leftArm.shoulder.rotation.x = -1.4; f.rightArm.shoulder.rotation.x = -1.4;
+        f.leftArm.elbow.rotation.x = -1.8; f.rightArm.elbow.rotation.x = -1.8;
+      } else if (f.state === 'hit') {
+        f.bodyPivot.rotation.x = -0.38;
+        f.leftArm.shoulder.rotation.x = -0.2; f.rightArm.shoulder.rotation.x = -0.2;
+      } else if (f.state === 'ko') {
+        f.bodyPivot.rotation.x = -1.45; f.bodyPivot.position.y = 0.28;
+      }
+    }
+
+    function updateBubblePositions() {
+      const aPos = worldToScreen(ashu.x, ashu.y + 3.05, 0);
+      const cPos = worldToScreen(chandu.x, chandu.y + 3.05, 0);
+      const bAshu = document.getElementById('bubble-ashu');
+      const bChandu = document.getElementById('bubble-chandu');
+      bAshu.style.left = Math.max(120, Math.min(window.innerWidth - 120, aPos.x)) + 'px';
+      bAshu.style.top = Math.max(95, aPos.y) + 'px';
+      bChandu.style.left = Math.max(120, Math.min(window.innerWidth - 120, cPos.x)) + 'px';
+      bChandu.style.top = Math.max(95, cPos.y) + 'px';
+    }
+
+    // =========================================================================
+    // 8. MAIN 60FPS ANIMATION LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+
+      if (hitStopTimer > 0) {
+        hitStopTimer -= dt;
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (gameActive) {
+        if (!['punch','heavy','kick','spin','special','hit','ko','taunt'].includes(ashu.state)) {
+          if (keys['KeyS'] || touchActions.block || joyBlock) {
+            ashu.state = 'block'; ashu.vx = 0;
+          } else {
+            let move = joyMoveX;
+            if (keys['KeyA']) move = -1;
+            if (keys['KeyD']) move = 1;
+            ashu.vx = move * 5.2;
+            if (ashu.y <= 0.01) ashu.state = Math.abs(move) > 0.1 ? 'walk' : 'idle';
+          }
+        }
+
+        if (isTwoPlayer) {
+          if (!['punch','heavy','kick','spin','special','hit','ko','taunt'].includes(chandu.state)) {
+            if (keys['ArrowDown']) { chandu.state = 'block'; chandu.vx = 0; }
+            else {
+              let move = 0;
+              if (keys['ArrowLeft']) move -= 1;
+              if (keys['ArrowRight']) move += 1;
+              chandu.vx = move * 5.2;
+              if (chandu.y <= 0.01) chandu.state = move !== 0 ? 'walk' : 'idle';
+            }
+          }
+        } else updateAI(dt);
+
+        timerAccum += dt;
+        if (timerAccum >= 1) {
+          timerAccum = 0; roundTimer = Math.max(0, roundTimer - 1);
+          document.getElementById('timer-text').textContent = roundTimer;
+          if (roundTimer <= 0) handleKO(ashu.hp >= chandu.hp ? ashu : chandu, ashu.hp >= chandu.hp ? chandu : ashu);
+        }
+
+        if (!dialogueBusy) {
+          dialogueCooldown -= dt;
+          if (dialogueCooldown <= 0) triggerNextDialogue();
+        }
+      }
+
+      updateFighter(ashu, chandu, dt, t);
+      updateFighter(chandu, ashu, dt, t);
+      dustPoints.rotation.y += dt * 0.04;
+
+      const diff = chandu.x - ashu.x;
+      if (Math.abs(diff) < 1.15 && Math.abs(ashu.y - chandu.y) < 1.2) {
+        const push = (1.15 - Math.abs(diff)) * 0.5 * (diff >= 0 ? 1 : -1);
+        ashu.x -= push; chandu.x += push;
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); continue; }
+        if (p.ring) {
+          const s = 1 + (1 - p.life / p.maxLife) * 3.8;
+          p.mesh.scale.set(s, s, 1);
+          p.mesh.material.opacity = p.life / p.maxLife;
+        } else {
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt;
+          p.mesh.rotation.x += dt * 6; p.mesh.rotation.y += dt * 6;
+        }
+      }
+
+      const midX = (ashu.x + chandu.x) * 0.5;
+      const dist = Math.abs(ashu.x - chandu.x);
+      let targetZ = Math.max(9.0, Math.min(13.5, 7.2 + dist * 0.65));
+      if (tauntZoomTimer > 0) {
+        tauntZoomTimer -= dt;
+        targetZ = Math.max(6.8, targetZ - 2.6);
+      }
+      camera.position.x += (midX - camera.position.x) * 0.1;
+      camera.position.z += (targetZ - camera.position.z) * 0.08;
+      if (cameraShake > 0) {
+        cameraShake = Math.max(0, cameraShake - dt * 1.8);
+        camera.position.y = 3.2 + (Math.random() - 0.5) * cameraShake;
+        camera.position.x += (Math.random() - 0.5) * cameraShake;
+      } else camera.position.y = 3.2;
+      camera.lookAt(midX, 1.65, 0);
+
+      updateBubblePositions();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
